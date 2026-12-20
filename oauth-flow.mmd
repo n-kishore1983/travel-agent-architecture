@@ -1,0 +1,21 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant Devin as Travel Agent<br/>(MCP client)
+    participant KC as Keycloak :8180<br/>realm: master
+    participant MCP as MCP Server<br/>(resource server)
+    participant API as External API
+
+    User->>Devin: "Book DFW → LAX, first class, Dec 28–30"
+    Devin->>KC: POST /realms/master/protocol/openid-connect/token<br/>grant_type=client_credentials<br/>client_id=flight-search-mcp-client
+    KC-->>Devin: JWT access_token (scope: mcp.read)
+    Devin->>MCP: POST /flight-search-agent/a2a/mcp<br/>Authorization: Bearer JWT<br/>tools/call search_flights
+    MCP->>KC: GET JWKS (cached)<br/>verify signature, issuer, expiry, scope
+    alt JWT valid + SCOPE_mcp.read
+        MCP->>API: SerpAPI Google Flights query
+        API-->>MCP: flight results
+        MCP-->>Devin: tool result (best_flights, other_flights)
+    else missing/invalid token or scope
+        MCP-->>Devin: 401/403 + protected-resource metadata
+    end
+    Devin-->>User: Top 3 flight options

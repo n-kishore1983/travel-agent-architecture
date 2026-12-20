@@ -1,0 +1,34 @@
+flowchart LR
+    subgraph Host["AI Agent Host (Devin Desktop)"]
+        direction TB
+        U(["User"]) --> TA["Travel Agent persona<br/>agents/travel-agent.md · gpt-5<br/>guardrails + booking workflow"]
+        TA --> MC["MCP Client · mcp_config.json<br/>3 × OAuth2 client registrations"]
+    end
+
+    KC["Keycloak :8180 (Docker)<br/>OIDC Authorization Server<br/>realm: master — token endpoint · JWKS"]
+
+    subgraph Agents["MCP Servers — Spring Boot 4 + Spring AI · streamable HTTP"]
+        direction TB
+        FS["flight-search-agent :8084<br/><i>/flight-search-agent/a2a/mcp</i><br/>tool: search_flights"]
+        CS["car-search-agent :8085<br/><i>/car-search-agent/a2a/mcp</i><br/>tool: search_cars"]
+        PS["payment-agent :8086<br/><i>/payment-agent/a2a/mcp</i><br/>tools: createPayment · getPaymentDetails · searchPayments"]
+    end
+
+    subgraph External["Upstream services"]
+        direction TB
+        SERP["SerpAPI<br/>Google Flights"]
+        RAPID["RapidAPI<br/>Priceline cars"]
+        STRIPE["Stripe API<br/>PaymentIntents"]
+        OAI["OpenAI API<br/>gpt-4o · text-embedding-3-small"]
+        CH[("ChromaDB :8000 (Docker)<br/>flight / car / payment<br/>collections")]
+    end
+
+    MC -- "① client_credentials per service" --> KC
+    MC -- "② tools/call + Bearer JWT<br/>(streamable HTTP MCP)" --> Agents
+    Agents -. "③ verify JWT via JWKS<br/>require SCOPE_mcp.read" .-> KC
+
+    FS --> SERP
+    CS --> RAPID
+    PS --> STRIPE
+    Agents --> OAI
+    Agents --> CH

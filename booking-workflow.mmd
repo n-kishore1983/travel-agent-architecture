@@ -1,0 +1,25 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant TA as Travel Agent persona
+    participant FS as flight-search-agent
+    participant CS as car-search-agent
+    participant PS as payment-agent
+
+    TA->>User: Collect origin, destination, dates, class
+    User->>TA: DFW → LAX · Dec 28–30 · round trip · first
+    TA->>FS: search_flights(...)
+    FS-->>TA: best_flights[] (price, duration, legs)
+    TA->>User: Present top 3 options
+    User->>TA: Select option (e.g., AA 1687 nonstop)
+    TA->>User: Rent a car at destination?
+    opt yes
+        TA->>CS: search_cars(pickup/dropoff)
+        CS-->>TA: top 3 rental options
+        TA->>User: Present options
+    end
+    TA->>User: Confirm payment + payment method
+    User->>TA: pm_card_visa
+    TA->>PS: createPayment(amount, currency, method, metadata)
+    PS-->>TA: PaymentIntent (status: succeeded, pi_…)
+    TA->>User: Booking confirmation + receipt
